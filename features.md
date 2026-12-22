@@ -10,3 +10,6 @@ Verified parental consent, privacy policy, account deletion, admin view, Day 90 
 
 ## Added
 Bottom tabs, top icons, installable app (PWA), instant load from device cache with background sync. Feed, Messages, Store and notifications show "Coming soon".
+
+## Messaging
+One-to-one text and emoji chat, started with the other learner’s email; block and report. Attachments and calls: coming soon.

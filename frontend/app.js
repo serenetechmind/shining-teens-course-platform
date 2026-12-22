@@ -1,3 +1,4 @@
+import { openMessages, closeChat } from "./chat.js";
 import config, { API_URL } from "./config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import * as A from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -146,6 +147,7 @@ document.onclick = async e => {
   const { provider, email, go, step, mode, tab } = b.dataset;
   if (tab === "home") return S.onboarded ? home() : onboard();
   if (tab === "profile") return profile();
+  if (tab === "messages") { view = tab; active(tab); return openMessages({ show, esc, say, auth, API_URL }); }
   if (tab) return soon(tab, b.getAttribute("aria-label") || b.textContent.trim());
   if (mode) return signIn(mode);
   if ("retry" in b.dataset) return start();
@@ -154,7 +156,7 @@ document.onclick = async e => {
     if (provider) await A.signInWithPopup(auth, new A[provider + "AuthProvider"]());
     if (email) await A[email](auth, $("email").value, $("pass").value);
     if ("reset" in b.dataset) { await A.sendPasswordResetEmail(auth, $("email").value); say("Check your email for a reset link."); }
-    if ("out" in b.dataset) { await sync(); localStorage.removeItem("s:" + uid); await A.signOut(auth); location.reload(); }
+    if ("out" in b.dataset) { await sync(); localStorage.removeItem("s:" + uid); Object.keys(localStorage).filter(k => k.startsWith("c:")).forEach(k => localStorage.removeItem(k)); await A.signOut(auth); location.reload(); }
     if (go === "home") home();
     if (go === "plan") { lessons(); view = "plan"; }
     if (step === "0") {
@@ -198,6 +200,6 @@ async function start() {
 }
 A.onAuthStateChanged(auth, user => {
   if (user) return start();
-  uid = null; document.body.classList.remove("in", "busy"); signIn();
+  closeChat(); uid = null; document.body.classList.remove("in", "busy"); signIn();
 });
 navigator.serviceWorker?.register("sw.js");

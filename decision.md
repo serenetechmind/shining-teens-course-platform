@@ -8,3 +8,4 @@
 | Manual week completion | Weeks share long videos | Relies on honesty |
 | Service account in an environment variable | No key file in the repo or on disk | Whole JSON must be pasted correctly |
 | Popup sign-in | Simple across domains | Some in-app browsers block popups |
+| Polling for chat | Keeps Firestore private behind the API | Up to a few seconds delay; more requests and reads |

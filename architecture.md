@@ -10,3 +10,6 @@
 
 ## Speed
 `sw.js` caches the app files. Progress is cached on the device; unsent changes are queued and synced to the API. Bump `CACHE` in `sw.js` to reset cached files.
+
+## Messaging
+`/api/chats` (FastAPI) stores `chats/{id}/messages` and `reports`. The open chat polls every 4 seconds; messages are cached on the device.
