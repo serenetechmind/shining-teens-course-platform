@@ -1,0 +1,9 @@
+# Features
+- Sign in with Google, Facebook, X or email; password reset
+- Onboarding: name and consent, track, start date
+- Dashboard: day count, progress ring, next week, track switch
+- 9 tracks, 108 lessons, 27 capstone projects with work links
+- In-app videos with watched percentage
+
+## Not built yet
+Verified parental consent, privacy policy, account deletion, admin view, Day 90 assessment, offline use.

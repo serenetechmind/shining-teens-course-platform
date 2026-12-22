@@ -1,0 +1,4 @@
+*.json
+!static/plan.json
+.venv/
+__pycache__/
