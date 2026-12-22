@@ -1,12 +1,12 @@
-let ctx, timer, box, chat, list;
+let ctx, inboxTimer, timer, box, chat, list;
 const $ = s => box.querySelector(s);
 const key = k => `c:${ctx.auth.currentUser.uid}:${k}`;
 const read = k => { try { return JSON.parse(localStorage[key(k)]) || []; } catch { return []; } };
 const write = (k, v) => { try { localStorage[key(k)] = JSON.stringify(v); } catch {} };
 const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
-async function api(path, body) {
-  const r = await fetch(ctx.API_URL + "/api/chats" + path, { method: body ? "POST" : "GET", body: body && JSON.stringify(body),
+async function api(path, body, base = "/api/chats") {
+  const r = await fetch(ctx.API_URL + base + path, { method: body ? "POST" : "GET", body: body && JSON.stringify(body),
     headers: { Authorization: "Bearer " + await ctx.auth.currentUser.getIdToken(), "Content-Type": "application/json" } });
   if (!r.ok) throw Error((await r.json().catch(() => ({}))).detail || `Server error ${r.status}`);
   return r.json();
@@ -14,16 +14,48 @@ async function api(path, body) {
 
 export async function openMessages(context) {
   ctx = context;
-  ctx.show(`<div id="inbox"><h2>Messages</h2><form class="new"><input type="email" required placeholder="Learner's email" aria-label="Learner's email"><button>Chat</button></form><div id="rows"></div></div>`);
-  const root = document.getElementById("inbox");
-  const render = () => root.querySelector("#rows").innerHTML = list.map((c, i) => `<button class="row" data-i="${i}"><b>${ctx.esc(c.name[0])}</b><span>${ctx.esc(c.name)}<small>${ctx.esc(c.last || "Say hello")}</small></span></button>`).join("") || `<p class="mute">No chats yet. Enter a learner's email to start one.</p>`;
-  list = read("list"); render();
-  root.onclick = e => { const row = e.target.closest("[data-i]"); if (row) { e.stopPropagation(); open(list[row.dataset.i]); } };
-  root.querySelector("form").onsubmit = async e => {
-    e.preventDefault();
-    try { open(await api("", { email: e.target[0].value })); } catch (err) { ctx.say(err.message); }
+  ctx.show(`<div id="inbox"><h2>Messages</h2><input type="search" placeholder="Search learners" aria-label="Search learners"><div id="rows"></div></div>`);
+  const root = document.getElementById("inbox"), search = root.querySelector("input");
+  let people = read("people");
+  list = read("list");
+  const row = (id, name, sub, actions) => `<div class="row glass"><b>${ctx.esc(name[0])}</b><span>${ctx.esc(name)}<small>${ctx.esc(sub)}</small></span>${actions}</div>`;
+  const btn = (act, id, text) => `<button data-do="${act}" data-id="${id}">${text}</button>`;
+  const render = () => {
+    const q = search.value.toLowerCase(), match = n => n.toLowerCase().includes(q);
+    const incoming = list.filter(c => c.incoming && match(c.name)).map(c => row(c.id, c.name, "Wants to message you", btn("yes", c.id, "Accept") + btn("no", c.id, "Decline")));
+    const chats = list.filter(c => c.status === "accepted" && match(c.name)).map(c => row(c.id, c.name, c.last || "Say hello", btn("open", c.id, "Open")));
+    const others = people.filter(p => match(p.name || "Learner")).map(p => {
+      const c = list.find(x => x.other === p.id);
+      if (c?.status === "accepted" || c?.incoming) return "";
+      return row(p.id, p.name || "Learner", ctx.tracks[p.track || 0], c?.status ? `<small>${c.status === "pending" ? "Requested" : "Unavailable"}</small>` : btn("ask", p.id, "Send request"));
+    });
+    const section = (title, rows) => rows.join("") ? `<h3>${title}</h3>${rows.join("")}` : "";
+    root.querySelector("#rows").innerHTML = section("Requests", incoming) + section("Chats", chats) + section("Learners", others) || `<p class="mute">No learners to show yet.</p>`;
   };
-  try { list = await api(""); write("list", list); render(); } catch (err) { ctx.say(err.message); }
+  const refresh = async () => { list = await api(""); write("list", list); render(); };
+  search.oninput = render;
+  root.onclick = async e => {
+    const b = e.target.closest("[data-do]"); if (!b) return;
+    e.stopPropagation(); b.disabled = true;
+    const { id } = b.dataset, act = b.dataset.do;
+    try {
+      if (act === "open") return open(list.find(c => c.id === id));
+      if (act === "ask") await api("", { uid: id });
+      else await api(`/${id}/respond`, { accept: act === "yes" });
+      await refresh();
+    } catch (err) { b.disabled = false; ctx.say(err.message); }
+  };
+  render();
+  try {
+    [people] = await Promise.all([api("/users", null, "/api"), refresh()]);
+    write("people", people); render();
+  } catch (err) { ctx.say(err.message); }
+  // Look for new requests while this screen is open.
+  clearInterval(inboxTimer);
+  inboxTimer = setInterval(() => {
+    if (!root.isConnected) return clearInterval(inboxTimer);
+    if (!document.hidden && !chat) refresh().catch(() => {});
+  }, 15000);
 }
 
 const sheetItems = [["Gallery","#3b82f6","M4 5h16v14H4zM4 16l5-5 5 5 2-2 4 4"],["Camera","#e4486f","M4 8h4l2-3h4l2 3h4v11H4zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6"],["Poll","#e8a020","M6 19v-7M12 19V5M18 19v-4"],["Event","#ec4899","M5 6h14v14H5zM5 10h14M9 3v4M15 3v4"],["Book","#16a36a","M6 4h12v16H6zM6 16h12"],["List","#6d5bd0","M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"],["Note","#2f7de1","M5 4h14v10l-6 6H5zM13 20v-6h6M9 9h6"]];

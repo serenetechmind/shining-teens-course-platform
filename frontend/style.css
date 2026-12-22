@@ -61,3 +61,4 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .sheet{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px 16px 16px;background:var(--panel);border-radius:24px 24px 0 0;box-shadow:0 -8px 30px #0003;animation:enter .25s ease}
 .sheet>i{grid-column:1/-1;justify-self:center;width:44px;height:5px;border-radius:3px;background:var(--line)}.sheet em{display:grid;place-items:center;height:52px;width:76px;margin:0 auto 8px;border:1px solid var(--line);border-radius:30px}.sheet textarea{grid-column:1/-1;font:inherit;padding:10px;background:none;color:inherit}
 @media(prefers-color-scheme:dark){.chat{--paper:#0f1412;--panel:#18201d}}
+div.row{padding:10px;margin:8px 0}.row>span{flex:1}.row button{width:auto;margin:0;padding:8px 12px;font-size:.85rem}

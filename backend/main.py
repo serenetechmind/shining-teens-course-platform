@@ -54,7 +54,10 @@ def write(patch: Patch, uid: str = Depends(user_id)):
 
 # ---- Messaging: only the backend reads or writes chats ----
 class NewChat(BaseModel):
-    email: str = Field(max_length=254)
+    uid: str = Field(pattern=r"^[A-Za-z0-9]{1,128}$")
+
+class Answer(BaseModel):
+    accept: bool
 
 class Message(BaseModel):
     id: str = Field(pattern=r"^[\w-]{8,64}$")
@@ -78,26 +81,39 @@ def member_chat(cid: str, uid: str):
 
 def view(cid: str, chat: dict, uid: str):
     other = next(m for m in chat["members"] if m != uid)
-    return {"id": cid, "name": chat["names"][other], "last": chat.get("last", ""),
-            "updated": chat["updated"], "blocked": uid in chat.get("blocked_by", [])}
+    status = chat.get("status")
+    return {"id": cid, "other": other, "name": chat["names"][other], "last": chat.get("last", ""),
+            "updated": chat["updated"], "blocked": uid in chat.get("blocked_by", []), "status": status,
+            "incoming": status == "pending" and chat.get("requested_by") != uid}
+
+@app.get("/api/users")
+def users(uid: str = Depends(user_id)):
+    found = db.collection("progress").where(filter=FieldFilter("onboarded", "==", True)).select(["name", "track"]).limit(500).stream()
+    people = [{"id": d.id, **d.to_dict()} for d in found if d.id != uid]
+    return sorted(people, key=lambda p: (p.get("name") or "").lower())
 
 @app.post("/api/chats")
-def start_chat(body: NewChat, uid: str = Depends(user_id)):
-    try:
-        other = auth.get_user_by_email(body.email.strip().lower())
-    except Exception:
-        raise HTTPException(404, "No learner found with that email")
-    if other.uid == uid:
-        raise HTTPException(400, "That's your own email")
-    cid = "_".join(sorted([uid, other.uid]))
+def request_chat(body: NewChat, uid: str = Depends(user_id)):
+    profile = lambda u: db.collection("progress").document(u).get().to_dict() or {}
+    me, them = profile(uid), profile(body.uid)
+    if body.uid == uid or not me.get("onboarded") or not them.get("onboarded"):
+        raise HTTPException(400, "You can't send a request to this account")
+    cid = "_".join(sorted([uid, body.uid]))
     ref = db.collection("chats").document(cid)
     chat = ref.get().to_dict()
-    if not chat:
-        name = lambda u: (db.collection("progress").document(u).get().to_dict() or {}).get("name") or "Learner"
-        chat = {"members": [uid, other.uid], "names": {uid: name(uid), other.uid: name(other.uid)},
-                "updated": now(), "blocked_by": []}
+    if not chat or "status" not in chat:
+        chat = {"members": [uid, body.uid], "names": {uid: me.get("name") or "Learner", body.uid: them.get("name") or "Learner"},
+                "status": "pending", "requested_by": uid, "updated": now(), "blocked_by": (chat or {}).get("blocked_by", [])}
         ref.set(chat)
     return view(cid, chat, uid)
+
+@app.post("/api/chats/{cid}/respond")
+def respond(cid: str, body: Answer, uid: str = Depends(user_id)):
+    ref, chat = member_chat(cid, uid)
+    if chat.get("status") != "pending" or chat.get("requested_by") == uid:
+        raise HTTPException(403, "There is no request for you to answer")
+    ref.update({"status": "accepted" if body.accept else "declined", "updated": now()})
+    return {"ok": True}
 
 @app.get("/api/chats")
 def chats(uid: str = Depends(user_id)):
@@ -114,6 +130,8 @@ def messages(cid: str, after: int = 0, uid: str = Depends(user_id)):
 @app.post("/api/chats/{cid}/messages")
 def send(cid: str, body: Message, uid: str = Depends(user_id)):
     ref, chat = member_chat(cid, uid)
+    if chat.get("status") != "accepted":
+        raise HTTPException(403, "The message request has not been accepted")
     if chat.get("blocked_by"):
         raise HTTPException(403, "Messaging is blocked in this chat")
     at = now()

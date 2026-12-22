@@ -147,7 +147,7 @@ document.onclick = async e => {
   const { provider, email, go, step, mode, tab } = b.dataset;
   if (tab === "home") return S.onboarded ? home() : onboard();
   if (tab === "profile") return profile();
-  if (tab === "messages") { view = tab; active(tab); return openMessages({ show, esc, say, auth, API_URL }); }
+  if (tab === "messages") { view = tab; active(tab); return openMessages({ tracks: plan.map(t => t.n), show, esc, say, auth, API_URL }); }
   if (tab) return soon(tab, b.getAttribute("aria-label") || b.textContent.trim());
   if (mode) return signIn(mode);
   if ("retry" in b.dataset) return start();
