@@ -1,12 +1,16 @@
+import json
 import os
 
 import firebase_admin
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from firebase_admin import auth, firestore
+from firebase_admin import auth, credentials, firestore
 from pydantic import BaseModel, Field
 
-firebase_admin.initialize_app()  # uses GOOGLE_APPLICATION_CREDENTIALS
+key = os.getenv("FIREBASE_SERVICE_ACCOUNT")
+if not key:
+    raise RuntimeError("Set the FIREBASE_SERVICE_ACCOUNT environment variable to the service account JSON")
+firebase_admin.initialize_app(credentials.Certificate(json.loads(key)))
 db = firestore.client()
 app = FastAPI()
 app.add_middleware(CORSMiddleware, allow_origins=os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(","),

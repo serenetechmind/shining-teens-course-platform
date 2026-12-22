@@ -1,4 +1,5 @@
-*.json
-!static/plan.json
+key.json
+*firebase-adminsdk*.json
+.env
 .venv/
 __pycache__/

@@ -6,4 +6,5 @@
 | Lessons in `plan.json` | Fast, no database reads | Editing needs a redeploy |
 | Count watched blocks | Skipping doesn't count | Can still be faked by a determined user; not proof of learning |
 | Manual week completion | Weeks share long videos | Relies on honesty |
+| Service account in an environment variable | No key file in the repo or on disk | Whole JSON must be pasted correctly |
 | Popup sign-in | Simple across domains | Some in-app browsers block popups |
