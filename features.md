@@ -7,3 +7,6 @@
 
 ## Not built yet
 Verified parental consent, privacy policy, account deletion, admin view, Day 90 assessment, offline use.
+
+## Added
+Bottom tabs, top icons, installable app (PWA), instant load from device cache with background sync. Feed, Messages, Store and notifications show "Coming soon".

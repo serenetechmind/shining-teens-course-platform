@@ -7,3 +7,6 @@
 - Data: `progress/{uid}` holds name, consent, onboarded, track, start, done, links, videos
 - Videos: `seen` lists the 10-second blocks played
 - Lesson content: static `plan.json`
+
+## Speed
+`sw.js` caches the app files. Progress is cached on the device; unsent changes are queued and synced to the API. Bump `CACHE` in `sw.js` to reset cached files.

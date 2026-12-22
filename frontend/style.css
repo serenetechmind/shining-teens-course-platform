@@ -39,3 +39,11 @@ body::before,body::after{opacity:.2}body::before{background:#7b5cff}body::after{
 .glass{background:#17142bcc;border-color:#ffffff1a;box-shadow:0 20px 60px #0008}
 details,.cap,select,input,button{border-color:#ffffff1f}.cap{border-color:#ffc21c88}
 .login input,.social{background:#ffffff0d}button.primary{background:#ffc21c;border-color:#ffc21c}button.text{background:none}}
+header{display:flex;align-items:center;gap:8px}header h1{flex:1;margin:0;font-size:1.5rem}
+header button,#tabs{display:none}.in header button{display:grid;place-items:center;width:44px;height:44px;padding:0}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.in main{padding-bottom:110px}
+.in #tabs{display:flex;position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:616px;margin:auto;padding:6px;gap:4px;border-radius:24px;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 85%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);z-index:5}
+#tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;margin:0;padding:8px 2px;border:0;border-radius:18px;background:none;backdrop-filter:none;font-size:.75rem}
+#tabs button[aria-current=true]{background:#ffc21c;color:#1d1650}.busy [data-tab=home],.busy [data-tab=profile]{pointer-events:none;opacity:.5}
+.soon{text-align:center;padding:48px 20px}.skeleton{height:180px;animation:pulse 1.2s ease-in-out infinite alternate}@keyframes pulse{to{opacity:.4}}

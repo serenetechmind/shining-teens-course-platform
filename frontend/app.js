@@ -16,8 +16,30 @@ async function api(method, body) {
   if (!r.ok) throw Error(`Server error ${r.status}`);
   return r.json();
 }
-const save = patch => { Object.entries(patch).forEach(([k, v]) => S[k] = typeof v === "object" ? { ...S[k], ...v } : v);
-  return api("PATCH", patch).catch(e => say(e.message)); };
+const read = k => { try { return JSON.parse(localStorage[k]); } catch { return null; } };
+const write = (k, v) => { try { localStorage[k] = JSON.stringify(v); } catch {} };
+const fresh = () => ({ track: 0, start: "", done: {}, links: {}, videos: {} });
+const merge = (a, b) => { for (const [k, v] of Object.entries(b)) a[k] = v && typeof v === "object" ? { ...a[k], ...v } : v; return a; };
+let uid, sending = false;
+// Save on the device first, then send to the server in the background.
+function save(patch) {
+  merge(S, patch); write("s:" + uid, S);
+  write("q:" + uid, merge(read("q:" + uid) || {}, patch));
+  sync();
+}
+async function sync() {
+  const q = uid && read("q:" + uid);
+  if (sending || !q) return;
+  sending = true;
+  const sent = JSON.stringify(q), key = "q:" + uid;
+  try {
+    await api("PATCH", q);
+    if (localStorage[key] === sent) localStorage.removeItem(key);
+    say("");
+  } catch { say("Saved on this device. It will sync when the server is reachable."); sending = false; return; }
+  sending = false; sync();
+}
+addEventListener("online", sync);
 
 function show(html) {
   stopVideos();
@@ -51,6 +73,7 @@ function onboard(step = 0) {
 
 const done = key => S.done[`${S.track}${key}`];
 
+let view = "home";
 function home() {
   const weeks = plan[S.track].w, n = weeks.filter((_, i) => done("w" + i)).length;
   const caps = [0, 1, 2].filter(i => done("c" + i)).length;
@@ -60,8 +83,18 @@ function home() {
     <div class="glass"><div class="ring">${Math.round(n / 12 * 100)}%</div><p>${n} of 12 weeks and ${caps} of 3 projects done</p></div>
     <div class="glass">${next < 0 ? "<h3>All weeks done. Get ready for your retake.</h3>" : `<h3>Up next: week ${next + 1}</h3><p>${esc(weeks[next][1])}</p>`}
     <button class="primary" data-go="plan">Continue learning</button></div>
-    <select id="track" aria-label="Your track">${options()}</select><button data-out>Sign out</button>`);
+    <select id="track" aria-label="Your track">${options()}</select>`);
+  view = "home"; active("home");
   requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(".ring")?.style.setProperty("--p", n / 12 * 100)));
+}
+const active = tab => document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab));
+function soon(tab, title) {
+  show(`<div class="glass soon"><h2>${title}</h2><p>Coming soon.</p></div>`);
+  view = tab; active(tab);
+}
+function profile() {
+  show(`<div class="glass soon"><h2>${esc(S.name || "Your profile")}</h2><p>${esc(auth.currentUser.email || "")}</p><p class="mute">${esc(plan[S.track].n)}</p><button data-out>Sign out</button></div>`);
+  view = "profile"; active();
 }
 
 const box = (key, text) => `<label><input type="checkbox" data-done="${key}" ${S.done[key] ? "checked" : ""}>${text}</label>`;
@@ -108,9 +141,12 @@ function flush() {
 function stopVideos() { flush(); players.forEach(p => p.destroy()); players = []; }
 
 
-$("screen").onclick = async e => {
+document.onclick = async e => {
   const b = e.target.closest("button"); if (!b) return;
-  const { provider, email, go, step, mode } = b.dataset;
+  const { provider, email, go, step, mode, tab } = b.dataset;
+  if (tab === "home") return S.onboarded ? home() : onboard();
+  if (tab === "profile") return profile();
+  if (tab) return soon(tab, b.getAttribute("aria-label") || b.textContent.trim());
   if (mode) return signIn(mode);
   if ("retry" in b.dataset) return start();
   try {
@@ -118,8 +154,9 @@ $("screen").onclick = async e => {
     if (provider) await A.signInWithPopup(auth, new A[provider + "AuthProvider"]());
     if (email) await A[email](auth, $("email").value, $("pass").value);
     if ("reset" in b.dataset) { await A.sendPasswordResetEmail(auth, $("email").value); say("Check your email for a reset link."); }
-    if ("out" in b.dataset) { await A.signOut(auth); location.reload(); }
-    if (go) go === "home" ? home() : lessons();
+    if ("out" in b.dataset) { await sync(); localStorage.removeItem("s:" + uid); await A.signOut(auth); location.reload(); }
+    if (go === "home") home();
+    if (go === "plan") { lessons(); view = "plan"; }
     if (step === "0") {
       if (!$("name").value.trim() || !$("ok").checked) return say("Add your name and tick the box to continue.");
       save({ name: $("name").value.trim(), consent: true }); onboard(1);
@@ -138,12 +175,29 @@ $("screen").onchange = e => {
 };
 
 async function start() {
-  show(`<div class="glass"><h2>You're signed in</h2><p>Loading your progress. The server can take a minute to wake up.</p></div>`);
-  try { S = { track: 0, start: "", done: {}, links: {}, videos: {}, ...await api("GET") }; }
-  catch (e) {
-    return show(`<div class="glass"><h2>We couldn't load your progress</h2><p>You're signed in, but the server didn't respond properly.</p>
-      <p class="mute">${esc(e.message)}</p><button class="primary" data-retry>Try again</button><button data-out>Sign out</button></div>`);
+  const user = auth.currentUser; uid = user.uid;
+  const cached = read("s:" + uid), isNew = user.metadata.creationTime === user.metadata.lastSignInTime;
+  S = cached || fresh();
+  document.body.classList.add("in");
+  const open = () => S.onboarded ? home() : onboard();
+  if (cached || isNew) open();
+  else { document.body.classList.add("busy"); show(`<div class="glass skeleton"></div><div class="glass skeleton"></div>`); }
+  try {
+    const before = JSON.stringify(S), server = await api("GET");
+    if (auth.currentUser?.uid !== uid) return;
+    S = merge(merge(fresh(), server), read("q:" + uid) || {}); write("s:" + uid, S);
+    document.body.classList.remove("busy");
+    if (!cached && !isNew) open();
+    else if (before !== JSON.stringify(S) && S.onboarded && view === "home") home();
+    sync();
+  } catch (e) {
+    if (cached || isNew) return say("Working from this device. We'll sync when the server is reachable.");
+    show(`<div class="glass"><h2>We couldn't load your progress</h2><p class="mute">${esc(e.message)}</p>
+      <button class="primary" data-retry>Try again</button><button data-out>Sign out</button></div>`);
   }
-  S.onboarded ? home() : onboard();
 }
-A.onAuthStateChanged(auth, user => user ? start() : signIn());
+A.onAuthStateChanged(auth, user => {
+  if (user) return start();
+  uid = null; document.body.classList.remove("in", "busy"); signIn();
+});
+navigator.serviceWorker?.register("sw.js");
