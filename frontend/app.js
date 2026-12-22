@@ -13,7 +13,7 @@ const percent = id => { const v = S.videos[id]; return v ? Math.min(100, Math.ro
 async function api(method, body) {
   const r = await fetch(API_URL + "/api/progress", { method, body: body && JSON.stringify(body),
     headers: { Authorization: "Bearer " + await auth.currentUser.getIdToken(), "Content-Type": "application/json" } });
-  if (!r.ok) throw Error("Could not reach your saved progress.");
+  if (!r.ok) throw Error(`Server error ${r.status}`);
   return r.json();
 }
 const save = patch => { Object.entries(patch).forEach(([k, v]) => S[k] = typeof v === "object" ? { ...S[k], ...v } : v);
@@ -26,12 +26,18 @@ function show(html) {
 }
 const options = () => plan.map((t, i) => `<option value="${i}" ${i === S.track ? "selected" : ""}>${esc(t.n)}</option>`).join("");
 
-function signIn() {
-  show(`<div class="glass"><h2>Start your 90 days</h2>
-    ${["Google", "Facebook", "Twitter"].map(p => `<button data-provider="${p}">Continue with ${p === "Twitter" ? "X (Twitter)" : p}</button>`).join("")}
-    <input id="email" type="email" placeholder="Email" aria-label="Email"><input id="pass" type="password" placeholder="Password (6+ characters)" aria-label="Password">
-    <button class="primary" data-email="createUserWithEmailAndPassword">Create account</button>
-    <button data-email="signInWithEmailAndPassword">Sign in</button><button data-reset>Reset password</button></div>`);
+function signIn(mode = "in") {
+  const up = mode === "up";
+  show(`<div class="glass login"><h2>${up ? "Create your account" : "Welcome back"}</h2><p class="mute">Your 90-day plan, saved as you go.</p>
+    <button class="social" data-provider="Google"><b>G</b>Continue with Google</button>
+    <button class="social" data-provider="Facebook"><b>f</b>Continue with Facebook</button>
+    <button class="social" data-provider="Twitter"><b>X</b>Continue with X</button>
+    <p class="or">or use email</p>
+    <input id="email" type="email" autocomplete="email" placeholder="Email" aria-label="Email">
+    <input id="pass" type="password" autocomplete="${up ? "new" : "current"}-password" placeholder="Password" aria-label="Password">
+    <button class="primary" data-email="${up ? "createUserWithEmailAndPassword" : "signInWithEmailAndPassword"}">${up ? "Create account" : "Sign in"}</button>
+    <button class="text" data-mode="${up ? "in" : "up"}">${up ? "I already have an account" : "New here? Create an account"}</button>
+    ${up ? "" : '<button class="text" data-reset>Forgot password?</button>'}</div>`);
 }
 
 function onboard(step = 0) {
@@ -104,7 +110,9 @@ function stopVideos() { flush(); players.forEach(p => p.destroy()); players = []
 
 $("screen").onclick = async e => {
   const b = e.target.closest("button"); if (!b) return;
-  const { provider, email, go, step } = b.dataset;
+  const { provider, email, go, step, mode } = b.dataset;
+  if (mode) return signIn(mode);
+  if ("retry" in b.dataset) return start();
   try {
     say("");
     if (provider) await A.signInWithPopup(auth, new A[provider + "AuthProvider"]());
@@ -129,10 +137,13 @@ $("screen").onchange = e => {
   if (link) save({ links: { [link]: e.target.value } });
 };
 
-A.onAuthStateChanged(auth, async user => {
-  if (!user) return signIn();
-  say("Loading your progress. The server can take a minute to wake up.");
+async function start() {
+  show(`<div class="glass"><h2>You're signed in</h2><p>Loading your progress. The server can take a minute to wake up.</p></div>`);
   try { S = { track: 0, start: "", done: {}, links: {}, videos: {}, ...await api("GET") }; }
-  catch (e) { return say(e.message); }
-  say(""); S.onboarded ? home() : onboard();
-});
+  catch (e) {
+    return show(`<div class="glass"><h2>We couldn't load your progress</h2><p>You're signed in, but the server didn't respond properly.</p>
+      <p class="mute">${esc(e.message)}</p><button class="primary" data-retry>Try again</button><button data-out>Sign out</button></div>`);
+  }
+  S.onboarded ? home() : onboard();
+}
+A.onAuthStateChanged(auth, user => user ? start() : signIn());

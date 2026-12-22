@@ -16,7 +16,7 @@ label{display:flex;gap:10px;align-items:center;padding-top:10px;font-weight:600}
 .cap{border:2px solid var(--sun)}.mute{color:var(--mute)}
 
 [hidden]{display:none!important}iframe{width:100%;height:auto;aspect-ratio:16/9;border:0;border-radius:10px}#auth button{width:100%;margin-bottom:8px}
-body{min-height:100vh;background:linear-gradient(160deg,var(--bg),#cfc8ff55);overflow-x:hidden}
+body{min-height:100vh;background:var(--bg);overflow-x:hidden}
 body::before,body::after{content:"";position:fixed;z-index:-1;width:60vmax;height:60vmax;border-radius:50%;filter:blur(70px);opacity:.45;background:#ffc21c;top:-25vmax;left:-20vmax;animation:drift 14s ease-in-out infinite alternate}
 body::after{background:#7b5cff;top:auto;left:auto;bottom:-25vmax;right:-20vmax;animation-delay:-7s}
 details,.cap,.glass,select,input,button{background:color-mix(in srgb,var(--card) 55%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-color:color-mix(in srgb,#fff 35%,transparent)}
@@ -28,3 +28,14 @@ button{width:100%;margin:4px 0;transition:transform .2s}button:hover{transform:t
 .days i{transition:background .5s}
 @keyframes enter{from{opacity:0;transform:translateY(14px)}}@keyframes drift{to{transform:translate(12vw,10vh) scale(1.15)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.login{max-width:400px;margin:12px auto;padding:28px 22px}
+.login input{background:var(--card);margin:0 0 10px}input:focus-visible,button:focus-visible{outline:3px solid #8f7bff;outline-offset:2px}
+.social{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--card)}.social b{width:20px;font-size:1.15rem}
+.or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:.85rem;margin:16px 0}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+button.text{background:none;border:0;backdrop-filter:none;color:var(--link);padding:6px}
+@media(prefers-color-scheme:dark){
+:root{--bg:#0d0b1c;--card:#1b1833;--line:#38335c;--mute:#aaa6c6}
+body::before,body::after{opacity:.2}body::before{background:#7b5cff}body::after{background:#2f6bff}
+.glass{background:#17142bcc;border-color:#ffffff1a;box-shadow:0 20px 60px #0008}
+details,.cap,select,input,button{border-color:#ffffff1f}.cap{border-color:#ffc21c88}
+.login input,.social{background:#ffffff0d}button.primary{background:#ffc21c;border-color:#ffc21c}button.text{background:none}}
