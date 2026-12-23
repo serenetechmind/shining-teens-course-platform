@@ -1,5 +1,5 @@
-const CACHE = "st-v3";
-const SHELL = ["./", "index.html", "style.css", "app.js", "chat.js", "config.js", "plan.json", "manifest.webmanifest", "icon-192.png"];
+const CACHE = "st-v4";
+const SHELL = ["./", "index.html", "style.css", "app.js", "chat.js", "ads.js", "config.js", "plan.json", "manifest.webmanifest", "icon-192.png"];
 const CDN = ["www.gstatic.com", "fonts.googleapis.com", "fonts.gstatic.com"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(clients.claim()));

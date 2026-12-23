@@ -1,3 +1,4 @@
+import { showAd } from "./ads.js";
 let ctx, inboxTimer, timer, box, chat, list;
 const $ = s => box.querySelector(s);
 const key = k => `c:${ctx.auth.currentUser.uid}:${k}`;
@@ -22,12 +23,13 @@ export async function openMessages(context) {
   const btn = (act, id, text) => `<button data-do="${act}" data-id="${id}">${text}</button>`;
   const render = () => {
     const q = search.value.toLowerCase(), match = n => n.toLowerCase().includes(q);
-    const incoming = list.filter(c => c.incoming && match(c.name)).map(c => row(c.id, c.name, "Wants to message you", btn("yes", c.id, "Accept") + btn("no", c.id, "Decline")));
+    const incoming = list.filter(c => c.incoming && match(c.name)).map(c => row(c.id, c.name, "Wants to message you", btn("yes", c.id, "Accept") + btn("no", c.id, "Decline") + btn("report", c.other, "Report")));
     const chats = list.filter(c => c.status === "accepted" && match(c.name)).map(c => row(c.id, c.name, c.last || "Say hello", btn("open", c.id, "Open")));
     const others = people.filter(p => match(p.name || "Learner")).map(p => {
       const c = list.find(x => x.other === p.id);
       if (c?.status === "accepted" || c?.incoming) return "";
-      return row(p.id, p.name || "Learner", ctx.tracks[p.track || 0], c?.status ? `<small>${c.status === "pending" ? "Requested" : "Unavailable"}</small>` : btn("ask", p.id, "Send request"));
+      const waiting = c?.status === "pending";
+      return row(p.id, p.name || "Learner", ctx.tracks[p.track || 0], (waiting ? "<small>Requested</small>" : btn("ask", p.id, "Send request")) + btn("report", p.id, "Report"));
     });
     const section = (title, rows) => rows.join("") ? `<h3>${title}</h3>${rows.join("")}` : "";
     root.querySelector("#rows").innerHTML = section("Requests", incoming) + section("Chats", chats) + section("Learners", others) || `<p class="mute">No learners to show yet.</p>`;
@@ -40,7 +42,11 @@ export async function openMessages(context) {
     const { id } = b.dataset, act = b.dataset.do;
     try {
       if (act === "open") return open(list.find(c => c.id === id));
-      if (act === "ask") await api("", { uid: id });
+      if (act === "report") {
+        const reason = prompt("Why are you reporting this person?")?.trim();
+        if (reason?.length >= 3) { await api(`/users/${id}/report`, { reason }, "/api"); ctx.say("Report sent."); }
+      }
+      else if (act === "ask") await api("", { uid: id });
       else await api(`/${id}/respond`, { accept: act === "yes" });
       await refresh();
     } catch (err) { b.disabled = false; ctx.say(err.message); }
@@ -62,6 +68,7 @@ const sheetItems = [["Gallery","#3b82f6","M4 5h16v14H4zM4 16l5-5 5 5 2-2 4 4"],[
 const tool = (act, label, d) => `<button type="button" data-act="${act}" aria-label="${label}">${icon(d)}</button>`;
 
 function open(c) {
+  if (chat) close();
   chat = c; ctx.say("");
   box = document.createElement("div"); box.className = "chat";
   box.innerHTML = `<div class="top">${tool("back", "Back", "M15 5l-7 7 7 7")}<b class="avatar">${ctx.esc(c.name[0])}</b><span>${ctx.esc(c.name)}<small>Direct message</small></span>
@@ -90,6 +97,7 @@ function put(items, id = chat.id) {
 function paint(items) {
   const el = $(".msgs");
   el.innerHTML = items.map(m => `<div class="msg ${m.mine ? "mine" : ""}">${ctx.esc(m.text)}<small>${new Date(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}${m.state ? ` · ${m.state === "failed" ? `<button data-retry-id="${m.id}">Not sent. Retry</button>` : "sending"}` : ""}</small></div>`).join("") || `<p>No messages yet. Say hello.</p>`;
+  if (items.length) { const slot = document.createElement("div"); el.append(slot); showAd(slot); }
   el.scrollTop = el.scrollHeight;
 }
 async function deliver(id, m) {

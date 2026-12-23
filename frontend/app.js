@@ -1,4 +1,5 @@
 import { openMessages, closeChat } from "./chat.js";
+import { initAds, showAd } from "./ads.js";
 import config, { API_URL } from "./config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import * as A from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -19,7 +20,7 @@ async function api(method, body) {
 }
 const read = k => { try { return JSON.parse(localStorage[k]); } catch { return null; } };
 const write = (k, v) => { try { localStorage[k] = JSON.stringify(v); } catch {} };
-const fresh = () => ({ track: 0, start: "", done: {}, links: {}, videos: {} });
+const fresh = () => ({ days: {}, track: 0, start: "", done: {}, links: {}, videos: {} });
 const merge = (a, b) => { for (const [k, v] of Object.entries(b)) a[k] = v && typeof v === "object" ? { ...a[k], ...v } : v; return a; };
 let uid, sending = false;
 // Save on the device first, then send to the server in the background.
@@ -75,16 +76,30 @@ function onboard(step = 0) {
 const done = key => S.done[`${S.track}${key}`];
 
 let view = "home";
+const today = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return d.toLocaleDateString("en-CA"); };
+const mark = () => { if (!S.days?.[today()]) save({ days: { [today()]: true } }); };
+const complete = t => [...Array(12).keys()].every(i => S.done[`${t}w${i}`]) && [0, 1, 2].every(i => S.done[`${t}c${i}`]);
+const allowed = i => i === S.track || complete(i) || [...new Set([S.track, ...Object.keys(S.done).map(k => +k[0])])].every(t => t === i || complete(t));
+function streak() {
+  const days = S.days || {};
+  let now = 0, best = 0, run = 0, previous = 0;
+  for (let i = days[today()] ? 0 : 1; days[today(i)]; i++) now++;
+  for (const d of Object.keys(days).sort()) { const t = Date.parse(d); run = t - previous === 864e5 ? run + 1 : 1; previous = t; best = Math.max(best, run); }
+  return `<div class="glass"><h3>🔥 ${now}-day streak</h3><p class="mute">Best: ${best}. Watch a lesson or finish a task each day.</p>
+    <div class="streak">${[...Array(14).keys()].reverse().map(i => `<i class="${days[today(i)] ? "on" : ""}" title="${today(i)}"></i>`).join("")}</div></div>`;
+}
 function home() {
   const weeks = plan[S.track].w, n = weeks.filter((_, i) => done("w" + i)).length;
   const caps = [0, 1, 2].filter(i => done("c" + i)).length;
   const day = Math.floor((Date.now() - new Date(S.start + "T00:00")) / 864e5) + 1;
   const next = weeks.findIndex((_, i) => !done("w" + i));
   show(`<h2>Hi ${esc(S.name)}</h2><p>${day < 1 ? "Your plan starts soon." : day > 90 ? "Time for your Day 90 retake." : `Day ${day} of 90`}</p>
-    <div class="glass"><div class="ring">${Math.round(n / 12 * 100)}%</div><p>${n} of 12 weeks and ${caps} of 3 projects done</p></div>
+    <div class="dash">${streak()}<div class="glass"><div class="ring">${Math.round(n / 12 * 100)}%</div><p>${n} of 12 weeks and ${caps} of 3 projects done</p></div>
     <div class="glass">${next < 0 ? "<h3>All weeks done. Get ready for your retake.</h3>" : `<h3>Up next: week ${next + 1}</h3><p>${esc(weeks[next][1])}</p>`}
     <button class="primary" data-go="plan">Continue learning</button></div>
-    <select id="track" aria-label="Your track">${options()}</select>`);
+    <div class="wide"><select id="track" aria-label="Your track">${plan.map((t, i) => `<option value="${i}" ${i === S.track ? "selected" : ""} ${allowed(i) ? "" : "disabled"}>${allowed(i) ? "" : "🔒 "}${esc(t.n)}</option>`).join("")}</select>
+    <p class="mute">${complete(S.track) ? "Course complete. You can start another." : "Finish all weeks and projects to unlock other courses."}</p><div id="ad"></div></div></div>`);
+  showAd($("ad"));
   view = "home"; active("home");
   requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(".ring")?.style.setProperty("--p", n / 12 * 100)));
 }
@@ -98,18 +113,21 @@ function profile() {
   view = "profile"; active();
 }
 
-const box = (key, text) => `<label><input type="checkbox" data-done="${key}" ${S.done[key] ? "checked" : ""}>${text}</label>`;
+const box = (key, text) => `<label><input type="checkbox" data-done="${key}" ${S.done[key] ? "checked disabled" : ""}>${text}</label>`;
 function lessons() {
-  const t = plan[S.track];
+  const t = plan[S.track], open = i => i === 0 || done("w" + (i - 1));
   show(`<button data-go="home">Back to dashboard</button>` + t.w.map(([n, topic, note, title, url]) => {
-    const id = videoId(url);
-    return `<details data-video="${id}"><summary>Week ${n}: ${esc(topic)}</summary><p>${esc(note)}</p><p>${esc(title)}</p>
+    const id = videoId(url), i = n - 1, key = `${S.track}w${i}`, m = n / 4 - 1;
+    const week = !open(i) ? `<div class="cap locked">🔒 Week ${n}: ${esc(topic)}</div>`
+      : `<details data-video="${id}" data-n="${n}" class="${S.done[key] ? "done" : ""}"><summary>Week ${n}: ${esc(topic)}</summary><p>${esc(note)}</p><p>${esc(title)}</p>
       <div><div id="p${n}"></div></div><p>Watched <span data-pct="${id}">${percent(id)}</span>%</p>
-      <a href="${esc(url)}" target="_blank" rel="noopener">Video not playing? Open it on YouTube</a>${box(`${S.track}w${n - 1}`, "I finished this week")}</details>`
-      + (n % 4 ? "" : `<div class="cap"><h3>Month ${n / 4} project</h3><p>${esc(t.c[n / 4 - 1])}</p>${box(`${S.track}c${n / 4 - 1}`, "I built this project")}
-      <input data-link="${S.track}p${n / 4 - 1}" placeholder="Link to your work" value="${esc(S.links[`${S.track}p${n / 4 - 1}`] || "")}"></div>`);
+      <a href="${esc(url)}" target="_blank" rel="noopener">Video not playing? Open it on YouTube</a>${box(key, "I finished this week")}</details>`;
+    const link = `${S.track}p${m}`;
+    return week + (n % 4 || !open(i) ? "" : `<div class="cap"><h3>Month ${n / 4} project</h3><p>${esc(t.c[m])}</p>${box(`${S.track}c${m}`, "I built this project")}
+      <input data-link="${link}" placeholder="Link to your work" value="${esc(S.links[link] || "")}"></div>`);
   }).join(""));
-  document.querySelectorAll("details").forEach((d, i) => d.ontoggle = () => d.open && load(d, i + 1));
+  view = "plan";
+  document.querySelectorAll("details").forEach(d => d.ontoggle = () => d.open && load(d, d.dataset.n));
 }
 function load(details, n) {
   if (details.player || !window.YT?.Player) return;
@@ -131,7 +149,7 @@ function track(player, id) {
     const v = S.videos[id] ||= { seen: [], total }, block = Math.floor(player.getCurrentTime() / 10);
     if (!v.seen.includes(block)) v.seen.push(block);
     document.querySelectorAll(`[data-pct="${id}"]`).forEach(x => x.textContent = percent(id));
-    if (++ticks % 6 === 0) save({ videos: { [id]: v } });
+    if (++ticks % 6 === 0) { save({ videos: { [id]: v } }); mark(); }
   }, 5000);
 }
 function flush() {
@@ -145,6 +163,7 @@ function stopVideos() { flush(); players.forEach(p => p.destroy()); players = []
 document.onclick = async e => {
   const b = e.target.closest("button"); if (!b) return;
   const { provider, email, go, step, mode, tab } = b.dataset;
+  if (tab) closeChat();
   if (tab === "home") return S.onboarded ? home() : onboard();
   if (tab === "profile") return profile();
   if (tab === "messages") { view = tab; active(tab); return openMessages({ tracks: plan.map(t => t.n), show, esc, say, auth, API_URL }); }
@@ -158,7 +177,7 @@ document.onclick = async e => {
     if ("reset" in b.dataset) { await A.sendPasswordResetEmail(auth, $("email").value); say("Check your email for a reset link."); }
     if ("out" in b.dataset) { await sync(); localStorage.removeItem("s:" + uid); Object.keys(localStorage).filter(k => k.startsWith("c:")).forEach(k => localStorage.removeItem(k)); await A.signOut(auth); location.reload(); }
     if (go === "home") home();
-    if (go === "plan") { lessons(); view = "plan"; }
+    if (go === "plan") lessons();
     if (step === "0") {
       if (!$("name").value.trim() || !$("ok").checked) return say("Add your name and tick the box to continue.");
       save({ name: $("name").value.trim(), consent: true }); onboard(1);
@@ -172,7 +191,10 @@ document.onclick = async e => {
 $("screen").onchange = e => {
   const { done: key, link } = e.target.dataset;
   if (e.target.id === "track") { save({ track: +e.target.value }); home(); }
-  if (key) save({ done: { [key]: e.target.checked } });
+  if (key) {
+    if (!confirm("Mark this as finished? You can't undo it.")) return void (e.target.checked = false);
+    save({ done: { [key]: true } }); mark(); lessons();
+  }
   if (link) save({ links: { [link]: e.target.value } });
 };
 
@@ -180,6 +202,7 @@ async function start() {
   const user = auth.currentUser; uid = user.uid;
   const cached = read("s:" + uid), isNew = user.metadata.creationTime === user.metadata.lastSignInTime;
   S = cached || fresh();
+  initAds({ auth, API_URL, uid }).then(() => view === "home" && $("ad") && showAd($("ad")));
   document.body.classList.add("in");
   const open = () => S.onboarded ? home() : onboard();
   if (cached || isNew) open();

@@ -13,3 +13,6 @@
 
 ## Messaging
 `/api/chats` (FastAPI) stores `chats/{id}/messages` and `reports`. The open chat polls every 4 seconds; messages are cached on the device.
+
+## Admin and ads
+Admins are the user IDs in the `ADMIN_UIDS` variable on Render. Collections `ads`, `banned`, `reports`. Ads are not targeted and do not read messages. Unlock rules are enforced in `enforce()`.

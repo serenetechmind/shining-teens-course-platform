@@ -13,3 +13,6 @@ Bottom tabs, top icons, installable app (PWA), instant load from device cache wi
 
 ## Messaging
 One-to-one text and emoji chat, learner directory and message requests that must be accepted; block and report. Attachments and calls: coming soon.
+
+## Latest
+Streaks, sequential course and week unlocking, user reports, resend after decline, desktop layout, `admin.html`, sponsored ads (home and chats).

@@ -9,3 +9,5 @@
 | Service account in an environment variable | No key file in the repo or on disk | Whole JSON must be pasted correctly |
 | Popup sign-in | Simple across domains | Some in-app browsers block popups |
 | Polling for chat | Keeps Firestore private behind the API | Up to a few seconds delay; more requests and reads |
+| Completion is final | Stops unticking to get round course locks | Mistakes need a database edit |
+| Untargeted ads | No use of teens’ data or messages | Less relevant ads |
