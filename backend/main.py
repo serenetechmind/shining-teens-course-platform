@@ -198,7 +198,7 @@ class Ad(BaseModel):
     title: str = Field(min_length=1, max_length=60)
     text: str = Field(max_length=140)
     url: str = Field(pattern=r"^https://", max_length=500)
-    image: str = Field("", pattern=r"^(https://.*)?$", max_length=500)
+    image: str = Field("", pattern=r"^(data:image/jpeg;base64,[A-Za-z0-9+/=]+)?$", max_length=80_000)  # small, resized in the browser
 
 class Active(BaseModel):
     active: bool
